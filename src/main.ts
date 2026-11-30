@@ -5,6 +5,8 @@ import { eq, and, or } from "drizzle-orm";
 import { db } from "./db";
 import { monitors } from "./db/schema";
 
+import { probe } from "./utils/probe";
+
 const bot = new Bot(process.env.TELEGRAM_BOT_TOKEN);
 
 bot.command("start", (ctx) => {
@@ -59,7 +61,7 @@ bot.command("list", async (ctx) => {
 	}
 
 	await ctx.reply(`Ваши мониторы:
-${rows.map((monitor) => `[ID ${monitor.id}][ST ${monitor.status}]: ${monitor.url}`)}
+${rows.map((monitor) => `${monitor.status === "up" ? `🟢` : `🔴`}[ID ${monitor.id}]: ${monitor.url} \n`).join("")}
 		`);
 });
 
@@ -123,7 +125,41 @@ bot.command("remove", async (ctx) => {
 	await ctx.reply(`Монитор c id ${result.id} успешно удалён`);
 });
 
+async function checkMonitors() {
+	const allMonitors = await db.select().from(monitors);
+
+	const probes = allMonitors.map(async (monitor) => {
+		const newStatus = await probe(monitor);
+
+		await db
+			.update(monitors)
+			.set({ status: newStatus, lastChecked: new Date() })
+			.where(eq(monitors.id, monitor.id));
+
+		if (monitor.status !== newStatus) {
+			if (newStatus === "down") {
+				await bot.api.sendMessage(
+					monitor.chatId,
+					`🔴 **ВНИМАНИЕ!**\nСайт ${monitor.url} недоступен!`,
+					{ parse_mode: "Markdown" },
+				);
+			} else if (newStatus === "up" && monitor.status === "down") {
+				await bot.api.sendMessage(
+					monitor.chatId,
+					`🟢 **Отлично!**\nСайт ${monitor.url} снова работает.`,
+					{ parse_mode: "Markdown" },
+				);
+			}
+		}
+	});
+
+	await Promise.allSettled(probes);
+}
+
 function main() {
+	console.log("Проверка мониторов запущена!");
+	setInterval(checkMonitors, 60 * 1000);
+
 	bot.start({
 		onStart: (botInfo) => {
 			console.log(`Бот @${botInfo.username} запущен!`);

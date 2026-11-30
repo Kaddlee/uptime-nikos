@@ -7,3 +7,5 @@ export const monitors = sqliteTable("monitors", {
 	status: text("status").notNull().default("unknown"),
 	lastChecked: integer("last_checked", { mode: "timestamp" }),
 });
+
+export type Monitor = typeof monitors.$inferSelect;
