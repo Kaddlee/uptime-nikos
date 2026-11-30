@@ -5,12 +5,17 @@
 	"private": true,
 	"scripts": {
 		"dev": "bun run --watch ./src/main.ts",
-		"build": "bun build ./src/index.ts --minify --compile --sourcemap --outfile ./dist/app"
+		"build": "bun build ./src/index.ts --minify --compile --sourcemap --outfile ./dist/app",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate": "drizzle-kit migrate",
+		"db:push": "drizzle-kit push",
+		"db:studio": "drizzle-kit studio --port 4000"
 	},
 	"devDependencies": {
 		"@types/bun": "^1.4.5",
-		"drizzle-kit": "^0.31.11",
-		"biome": "^0.3.3"
+		"better-sqlite3": "^13.2.0",
+		"biome": "^0.3.3",
+		"drizzle-kit": "^0.31.11"
 	},
 	"peerDependencies": {
 		"typescript": "^5"
